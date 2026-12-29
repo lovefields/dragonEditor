@@ -30,6 +30,10 @@
             <button @click="checkEmpty2">Check Empty2</button>
             <button @click="changeTheme">Change Theme</button>
             <button @click="addComponent">Add component</button>
+            <input
+                type="file"
+                @change="addFile"
+            />
         </div>
 
         <p class="data">{{ contentData }}</p>
@@ -134,11 +138,20 @@ function addCustomBlock() {
     $editor.value?.addBlock("custom", `<div class="my-custom-block">123</div>`);
 }
 
+function addFile(e: Event) {
+    const target = e.target as HTMLInputElement;
+    const files = target.files;
+
+    if (files) {
+        uploadFileEvent(Array.from(files));
+    }
+}
+
 async function pasteImageProcess(files: File[]) {
     for (let file of files) {
         const url = URL.createObjectURL(file);
 
-        await $editor.value?.addImageBlock(url);
+        await $editor.value!.addImageBlock(url);
     }
 }
 

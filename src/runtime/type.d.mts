@@ -28,7 +28,7 @@ export type DEDecorationClass = "de-bold" | "de-italic" | "de-underline" | "de-s
 // 에디터 컴포넌트
 export interface DragonEditor {
     addBlock(name: DEBlockMenutype, textContent: string): Promise<void>;
-    addImageBlock(src: string, caption: string): Promise<void>;
+    addImageBlock(src: string, caption?: string): Promise<void>;
     addFileBlock(src: string, name: string, size: number): Promise<void>;
     updateLayout(): void;
     checkDataIsEmpty(data?: DEContentData): boolean;

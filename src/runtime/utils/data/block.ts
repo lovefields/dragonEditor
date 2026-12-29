@@ -209,6 +209,21 @@ export function _getBlockType($block: HTMLElement): DEBlockType {
     return type;
 }
 
+// 편집 영역이 없는 블럭 타입
+const NON_EDITABLE_BLOCK_TYPES: DEBlockType[] = ["divider", "custom", "file", "component"];
+
+// 편집 불가 블럭은 포커스 없이 직접 선택한다. 남아있는 커서는 해제해야 키 입력이 겹치지 않는다.
+function selectNonEditableBlock(index: number, id: string): void {
+    const editorStore = useEditorStore();
+
+    if (editorStore.element.body?.contains(document.activeElement) === true) {
+        (document.activeElement as HTMLElement).blur();
+    }
+
+    editorStore.selectedBlockIndex = index;
+    editorStore.selectedBlockId = id;
+}
+
 // 마지막으로 선택했던 위치 뒤에 블럭 삽입
 async function insertBlock(newBlock: DEBlockData): Promise<void> {
     const editorStore = useEditorStore();
@@ -224,7 +239,9 @@ async function insertBlock(newBlock: DEBlockData): Promise<void> {
 
         const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
 
-        if ($targetBlock !== undefined) {
+        if (NON_EDITABLE_BLOCK_TYPES.includes(newBlock.type) === true) {
+            selectNonEditableBlock(targetIndex, newBlock.id);
+        } else if ($targetBlock !== undefined) {
             const $targetNode = _findEditableElement($targetBlock, "down");
 
             if ($targetNode !== null) {
@@ -232,9 +249,6 @@ async function insertBlock(newBlock: DEBlockData): Promise<void> {
                 $targetNode.dispatchEvent(new Event("input"));
             }
         }
-
-        // 편집 불가 블럭은 포커스가 다른 블럭으로 넘어가므로, 연속 삽입 순서를 위해 삽입 위치를 다시 지정한다.
-        editorStore.tempBlockIndex = targetIndex;
     }
 }
 
@@ -326,10 +340,12 @@ export async function _moveBlockIndex(duration: "first" | "up" | "down" | "last"
 
             const $block = editorStore.element.body.children[editorStore.selectedBlockIndex] as HTMLElement;
 
-            if ($block !== undefined) {
+            if (NON_EDITABLE_BLOCK_TYPES.includes(curruntData.type) === true) {
+                selectNonEditableBlock(editorStore.selectedBlockIndex, curruntData.id);
+            } else if ($block !== undefined) {
                 const $editableElement = _findEditableElement($block, "down");
 
-                if ($editableElement !== null && curruntData.type !== "custom" && curruntData.type !== "divider") {
+                if ($editableElement !== null) {
                     $editableElement.focus();
                     $editableElement.dispatchEvent(new Event("input"));
                 }

@@ -1607,6 +1607,13 @@ export async function _globalKeyEvent(event: KeyboardEvent): Promise<void> {
         return;
     }
 
+    // 입력창에서 발생한 키는 블럭 삭제로 처리하지 않는다.
+    const $eventTarget = event.target as HTMLElement;
+
+    if ($eventTarget.isContentEditable === true || ["INPUT", "TEXTAREA", "SELECT"].includes($eventTarget.tagName) === true) {
+        return;
+    }
+
     const editorStore = useEditorStore();
 
     if (editorStore.selectedBlockIndex !== -1 && editorStore.fn.updateEditorData !== null && editorStore.element.body !== null) {
