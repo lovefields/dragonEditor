@@ -3,6 +3,11 @@ import { useEditorStore } from "../../store/editor";
 export function _updateCursorData(): void {
     const editorStore = useEditorStore();
 
+    // 커서가 옮겨진 블럭에서 입력/클릭하면 index 값이 같아도 외부 삽입 위치를 다시 맞춘다.
+    if (editorStore.selectedBlockIndex !== -1) {
+        editorStore.tempBlockIndex = editorStore.selectedBlockIndex;
+    }
+
     if (window !== undefined) {
         editorStore.cursorSelection = null;
         editorStore.cursorSelection = window.getSelection() as Selection;

@@ -1,0 +1,20 @@
+{
+    "permissions": {
+        "allow": [
+            "Bash(bun run test)",
+            "Bash(bun run dev:prepare)"
+        ],
+        "ask": [
+            "Bash(bun run release:*)",
+            "Bash(npm run release:*)",
+            "Bash(bun publish:*)",
+            "Bash(npm publish:*)",
+            "Bash(git push:*)"
+        ],
+        "deny": [
+            "Read(**/node_modules/**)",
+            "Read(**/.nuxt/**)",
+            "Read(**/dist/**)"
+        ]
+    }
+}

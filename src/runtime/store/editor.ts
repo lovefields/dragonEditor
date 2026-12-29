@@ -6,6 +6,7 @@ export const useEditorStore = defineStore("editorStore", {
         data: [],
         selectedBlockId: "",
         selectedBlockIndex: -1,
+        tempBlockIndex: -1,
         status: {
             isParentOverflowHidden: false,
             isImageResizeActive: false,

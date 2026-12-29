@@ -28,7 +28,7 @@ export type DEDecorationClass = "de-bold" | "de-italic" | "de-underline" | "de-s
 // 에디터 컴포넌트
 export interface DragonEditor {
     addBlock(name: DEBlockMenutype, textContent: string): Promise<void>;
-    addImageBlock(src: string, caption: string): Promise<void>;
+    addImageBlock(src: string, caption?: string): Promise<void>;
     addFileBlock(src: string, name: string, size: number): Promise<void>;
     updateLayout(): void;
     checkDataIsEmpty(data?: DEContentData): boolean;
@@ -42,6 +42,7 @@ export interface DragonEditorStore {
     data: DEContentData;
     selectedBlockId: string;
     selectedBlockIndex: number;
+    tempBlockIndex: number;
     option: DEOption;
     status: {
         isParentOverflowHidden: boolean;
@@ -174,4 +175,19 @@ export interface DECurSorPosition {
 export interface DECursorOffset {
     nodeIndex: number;
     offset: number;
+}
+
+// 마크다운 서식이 동일한 글자 묶음
+export interface DEInlineSegment {
+    text: string;
+    classList: string[];
+    href: string | null;
+}
+
+// 마크다운 링크/이미지 구문
+export interface DELinkSyntax {
+    label: string;
+    url: string;
+    title: string;
+    end: number;
 }

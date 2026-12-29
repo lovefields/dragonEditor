@@ -1,6 +1,6 @@
 {
     "name": "dragon-editor",
-    "version": "4.1.3",
+    "version": "4.1.4",
     "description": "Javascript WYSIWYG editor in Nuxt!",
     "repository": {
         "type": "git",

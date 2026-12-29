@@ -3,7 +3,6 @@ import { useEditorStore } from "../../store/editor";
 import { _setCursorPosition } from "../event";
 import { _generateId, _getEditorbleCursorPosition } from "../data";
 import { _findEditableElement, _findEditableParent, _findParentBlock } from "../node";
-import { _highlightCode } from "../plugin";
 import type { DEContentData, DETextBlock, DEHeadingBlock, DEHeadingElementLevel, DEBlockType, DEBlockMenutype, DECodeBlock, DEImageBlock, DEDividerBlock, DECustomBlock, DEBlockData, DEComponentBlock } from "../../type.d.mts";
 
 // 데이터 정리
@@ -210,66 +209,39 @@ export function _getBlockType($block: HTMLElement): DEBlockType {
     return type;
 }
 
-// 블럭 데이터 추가
-export async function _addBlock(name: DEBlockMenutype, textContent: string = ""): Promise<void> {
+// 편집 영역이 없는 블럭 타입
+export const _NON_EDITABLE_BLOCK_TYPES: DEBlockType[] = ["divider", "custom", "file", "component"];
+
+// 편집 불가 블럭은 포커스 없이 직접 선택한다. 남아있는 커서는 해제해야 키 입력이 겹치지 않는다.
+export function _selectNonEditableBlock(index: number, id: string): void {
     const editorStore = useEditorStore();
-    const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEBlockData[];
-    let newBlock: DEBlockData = _createTextBlockData(textContent);
-    let targetIndex = editorStore.selectedBlockIndex;
+
+    if (editorStore.element.body?.contains(document.activeElement) === true) {
+        (document.activeElement as HTMLElement).blur();
+    }
+
+    editorStore.selectedBlockIndex = index;
+    editorStore.selectedBlockId = id;
+}
+
+// 마지막으로 선택했던 위치 뒤에 블럭 삽입
+async function insertBlock(newBlock: DEBlockData): Promise<void> {
+    const editorStore = useEditorStore();
 
     if (editorStore.fn.updateEditorData !== null && editorStore.element.body !== null) {
-        switch (name) {
-            case "text":
-                newBlock = _createTextBlockData(textContent);
-                break;
+        const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEBlockData[];
+        const baseIndex = editorStore.tempBlockIndex;
+        const targetIndex = baseIndex === -1 || baseIndex >= newData.length ? newData.length : baseIndex + 1;
 
-            case "heading1":
-                newBlock = _createHeadingBlockData(1, textContent);
-                break;
-
-            case "heading2":
-                newBlock = _createHeadingBlockData(2, textContent);
-                break;
-
-            case "heading3":
-                newBlock = _createHeadingBlockData(3, textContent);
-                break;
-
-            case "unordered-list":
-                newBlock = _createListBlockData("ul", [_createListBlockChildData(textContent)]);
-                break;
-
-            case "ordered-list":
-                newBlock = _createListBlockData("ol", [_createListBlockChildData(textContent)]);
-                break;
-
-            case "code":
-                newBlock = _createCodeBlockData("text", textContent);
-                break;
-
-            case "custom":
-                newBlock = _createCustomBlockData(textContent);
-                break;
-
-            case "divider":
-                newBlock = _createDividerBlockData();
-                break;
-        }
-
-        if (targetIndex === -1) {
-            newData.push(newBlock);
-            targetIndex = newData.length - 1;
-        } else {
-            newData.splice(editorStore.selectedBlockIndex + 1, 0, newBlock);
-            targetIndex = editorStore.selectedBlockIndex + 1;
-        }
-
+        newData.splice(targetIndex, 0, newBlock);
         editorStore.fn.updateEditorData(newData as DEContentData);
         await nextTick();
 
         const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
 
-        if ($targetBlock !== undefined) {
+        if (_NON_EDITABLE_BLOCK_TYPES.includes(newBlock.type) === true) {
+            _selectNonEditableBlock(targetIndex, newBlock.id);
+        } else if ($targetBlock !== undefined) {
             const $targetNode = _findEditableElement($targetBlock, "down");
 
             if ($targetNode !== null) {
@@ -278,320 +250,56 @@ export async function _addBlock(name: DEBlockMenutype, textContent: string = "")
             }
         }
     }
+}
+
+// 블럭 데이터 추가
+export async function _addBlock(name: DEBlockMenutype, textContent: string = ""): Promise<void> {
+    let newBlock: DEBlockData = _createTextBlockData(textContent);
+
+    switch (name) {
+        case "text":
+            newBlock = _createTextBlockData(textContent);
+            break;
+
+        case "heading1":
+            newBlock = _createHeadingBlockData(1, textContent);
+            break;
+
+        case "heading2":
+            newBlock = _createHeadingBlockData(2, textContent);
+            break;
+
+        case "heading3":
+            newBlock = _createHeadingBlockData(3, textContent);
+            break;
+
+        case "unordered-list":
+            newBlock = _createListBlockData("ul", [_createListBlockChildData(textContent)]);
+            break;
+
+        case "ordered-list":
+            newBlock = _createListBlockData("ol", [_createListBlockChildData(textContent)]);
+            break;
+
+        case "code":
+            newBlock = _createCodeBlockData("text", textContent);
+            break;
+
+        case "custom":
+            newBlock = _createCustomBlockData(textContent);
+            break;
+
+        case "divider":
+            newBlock = _createDividerBlockData();
+            break;
+    }
+
+    await insertBlock(newBlock);
 }
 
 // 이미지 데이터 추가
 export async function _addImageBlock(src: string, caption: string = ""): Promise<void> {
-    const editorStore = useEditorStore();
-    const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEBlockData[];
-    const imageBlock = _createImageBlockData(src, caption);
-    let targetIndex = editorStore.selectedBlockIndex;
-
-    if (editorStore.fn.updateEditorData !== null && editorStore.element.body !== null) {
-        if (targetIndex === -1) {
-            newData.push(imageBlock);
-            targetIndex = newData.length - 1;
-        } else {
-            newData.splice(editorStore.selectedBlockIndex + 1, 0, imageBlock);
-            targetIndex = editorStore.selectedBlockIndex + 1;
-        }
-
-        editorStore.fn.updateEditorData(newData as DEContentData);
-        await nextTick();
-
-        const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
-
-        if ($targetBlock !== undefined) {
-            const $targetNode = _findEditableElement($targetBlock, "down");
-
-            if ($targetNode !== null) {
-                $targetNode.focus();
-                $targetNode.dispatchEvent(new Event("input"));
-            }
-        }
-    }
-}
-
-// 마크다운 -> 에디터 데이터
-export async function _convertMarkdownToEditor(textDataList: string[]): Promise<DEBlockData[]> {
-    const editorStore = useEditorStore();
-    const blockList: DEBlockData[] = [];
-    const unorderListReg = new RegExp("^( +)?(\\+|\\*|-)(?= )( )");
-    const orderListReg = new RegExp("^( +)?(\\d+\\.)(?= )( )");
-    const codeBlockReg = new RegExp("^```");
-    let tempData: DEBlockData | null = null;
-    let isCodeBlock: boolean = false;
-
-    for (let lineIndex = 0; lineIndex < textDataList.length; lineIndex += 1) {
-        const blockData = textDataList[lineIndex]!;
-
-        // 1. 코드 블록 내부 처리 (우선순위 1위)
-        if (isCodeBlock === true) {
-            if (codeBlockReg.test(blockData) === true) {
-                // 코드 블록 종료
-                if (tempData !== null && tempData.type === "code") {
-                    tempData.textContent = _highlightCode(tempData.textContent.replace(/^\n+|\n+$/g, ""), tempData.language);
-                    blockList.push(tempData);
-                    isCodeBlock = false;
-                    tempData = null;
-                }
-            } else {
-                // 코드 블록 내부 내용 누적
-                if (tempData !== null && tempData.type === "code") {
-                    tempData.textContent += `${blockData}\n`;
-                }
-            }
-            continue;
-        }
-
-        // 2. 코드 블록 시작
-        if (codeBlockReg.test(blockData) === true) {
-            if (tempData !== null) {
-                blockList.push(tempData);
-                tempData = null;
-            }
-
-            isCodeBlock = true;
-            const startLineText = blockData.split("```");
-            let codeBlockLang = "text";
-            const rawLang = (startLineText[1] || "").trim().toLowerCase();
-
-            const langAliases: { [key: string]: string } = {
-                js: "javascript",
-                ts: "typescript",
-                sh: "shellscript",
-                shell: "shellscript",
-                bash: "shellscript",
-                zsh: "shellscript",
-                py: "python",
-                xml: "html",
-                yml: "yaml",
-                cs: "csharp",
-            };
-
-            const mappedLang = langAliases[rawLang] || rawLang;
-            if (mappedLang !== "" && mappedLang in editorStore.codeBlockLanguageList) {
-                codeBlockLang = mappedLang;
-            }
-
-            tempData = {
-                id: _generateId(),
-                type: "code",
-                filename: "",
-                language: codeBlockLang,
-                textContent: "",
-            } as DECodeBlock;
-            continue;
-        }
-
-        // 3. 구분선 (---, ___, ***)
-        if (new RegExp("^(---|___|\\*\\*\\*)").test(blockData) === true) {
-            if (tempData !== null) {
-                blockList.push(tempData);
-                tempData = null;
-            }
-            blockList.push(_createDividerBlockData());
-            continue;
-        }
-
-        // 4. 순서 있는 리스트 (1. )
-        const olMatch = blockData.match(/^(\s*)(\d+)\.\s+(.*)$/);
-        if (olMatch !== null) {
-            const indent = olMatch[1] || "";
-            const textContent = olMatch[3] || "";
-            const olDepth = Math.floor(indent.length / 4);
-
-            if (tempData === null || tempData.type !== "list" || tempData.element !== "ol") {
-                if (tempData !== null) {
-                    blockList.push(tempData);
-                }
-                tempData = _createListBlockData("ol", [_createListBlockChildData(convertMarkdownTextToEditorText(textContent), olDepth)]);
-            } else {
-                tempData.child.push(_createListBlockChildData(convertMarkdownTextToEditorText(textContent), olDepth));
-            }
-
-            const nextLine = textDataList[lineIndex + 1];
-            if (nextLine === undefined || orderListReg.test(nextLine) === false) {
-                blockList.push(tempData);
-                tempData = null;
-            }
-            continue;
-        }
-
-        // 5. 순서 없는 리스트 (- , + , * )
-        const ulMatch = blockData.match(/^(\s*)([-+*])\s+(.*)$/);
-        if (ulMatch !== null) {
-            const indent = ulMatch[1] || "";
-            const textContent = ulMatch[3] || "";
-            const ulDepth = Math.floor(indent.length / 4);
-
-            if (tempData === null || tempData.type !== "list" || tempData.element !== "ul") {
-                if (tempData !== null) {
-                    blockList.push(tempData);
-                }
-                tempData = _createListBlockData("ul", [_createListBlockChildData(convertMarkdownTextToEditorText(textContent), ulDepth)]);
-            } else {
-                tempData.child.push(_createListBlockChildData(convertMarkdownTextToEditorText(textContent), ulDepth));
-            }
-
-            const nextLine = textDataList[lineIndex + 1];
-            if (nextLine === undefined || unorderListReg.test(nextLine) === false) {
-                blockList.push(tempData);
-                tempData = null;
-            }
-            continue;
-        }
-
-        // 6. 리스트가 끝난 후 다른 일반 블록이 온 경우 이전 tempData 닫기
-        if (tempData !== null) {
-            blockList.push(tempData);
-            tempData = null;
-        }
-
-        // 7. 헤딩 블록
-        if (new RegExp("^###(?= )").test(blockData) === true) {
-            blockList.push(_createHeadingBlockData(3, convertMarkdownTextToEditorText(blockData.substring(4).trim())));
-            continue;
-        }
-
-        if (new RegExp("^##(?= )").test(blockData) === true) {
-            blockList.push(_createHeadingBlockData(2, convertMarkdownTextToEditorText(blockData.substring(3).trim())));
-            continue;
-        }
-
-        if (new RegExp("^#(?= )").test(blockData) === true) {
-            blockList.push(_createHeadingBlockData(1, convertMarkdownTextToEditorText(blockData.substring(2).trim())));
-            continue;
-        }
-
-        // 8. 이미지 블록 (![caption](src "optional title"))
-        const imgMatch = blockData.match(/^!\[(.*?)\]\((.*?)\)(.*)$/);
-        if (imgMatch !== null) {
-            let caption = imgMatch[1] || "";
-            const insideParen = (imgMatch[2] || "").trim();
-            const afterText = (imgMatch[3] || "").trim();
-            let src = insideParen;
-            let title = "";
-
-            // URL 뒤에 타이틀이나 추가 텍스트가 오는 경우 분리 (예: url "title", url 'title' 등)
-            const titleMatch = insideParen.match(/^(\S+)\s+["']?(.*?)["']?$/);
-            if (titleMatch !== null) {
-                src = titleMatch[1] || "";
-                title = titleMatch[2] || "";
-            } else {
-                const spaceIndex = insideParen.search(/\s/);
-                if (spaceIndex !== -1) {
-                    src = insideParen.substring(0, spaceIndex);
-                    title = insideParen.substring(spaceIndex + 1).replace(/^["']|["']$/g, "").trim();
-                }
-            }
-
-            if (caption === "" && title !== "") {
-                caption = title;
-            }
-
-            if (src !== "") {
-                blockList.push(_createImageBlockData(src, caption, false));
-
-                if (afterText !== "") {
-                    blockList.push(_createTextBlockData(convertMarkdownTextToEditorText(afterText)));
-                }
-
-                continue;
-            }
-        }
-
-        // 9. 기본 텍스트 블록
-        blockList.push(_createTextBlockData(convertMarkdownTextToEditorText(blockData)));
-    }
-
-    // 파일 끝에서 닫히지 않은 블록 처리 (미종료 코드 블록, 미종료 리스트 블록)
-    if (tempData !== null) {
-        if (tempData.type === "code") {
-            tempData.textContent = _highlightCode(tempData.textContent.replace(/^\n+|\n+$/g, ""), tempData.language);
-        }
-        blockList.push(tempData);
-        tempData = null;
-    }
-
-    return blockList;
-}
-// 마크다운 텍스트 -> 에디터 스타일 텍스트
-function convertMarkdownTextToEditorText(text: string): string {
-    const convertText = text
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll(new RegExp("(`)([^`]+)(`)", "g"), `<span class="de-code">$2</span>`)
-        .replaceAll(new RegExp("(\\*\\*)([^\\*]+)(?=\\*\\*)(\\*\\*)", "g"), `<span class="de-bold">$2</span>`)
-        .replaceAll(new RegExp("(\\_\\_)([^\\_]+)(?=\\_\\_)(\\_\\_)", "g"), `<span class="de-bold">$2</span>`)
-        .replaceAll(new RegExp("(\\~\\~)([^\\~]+)(?=\\~\\~)(\\~\\~)", "g"), `<span class="de-strikethrough">$2</span>`)
-        .replaceAll(new RegExp("(\\*)([^\\*]+)(?=\\*)(\\*)", "g"), `<span class="de-italic">$2</span>`)
-        .replaceAll(new RegExp("(\\_)([^\\_]+)(?=\\_)(\\_)", "g"), `<span class="de-italic">$2</span>`)
-        .replaceAll(new RegExp("(\\[)([^\\[\\]]+)(\\])(?=\\()(\\()([^\\(\\)]+)(?=\\))(\\))", "g"), `<a class="de-link" href="$5" target="_blank">$2</a>`);
-    const $block = document.createElement("p");
-
-    $block.innerHTML = convertText;
-
-    const newNodes: Node[] = [];
-
-    Array.from($block.childNodes).forEach((child) => __collectLeafNodes(child));
-
-    $block.innerHTML = "";
-    newNodes.forEach((node) => {
-        $block.appendChild(node);
-    });
-
-    return $block.innerHTML;
-
-    function __collectLeafNodes(node: Node) {
-        if (node.nodeType === Node.TEXT_NODE) {
-            if (node.textContent === "") {
-                return;
-            }
-
-            let current = node.parentNode;
-            const classes: string[] = [];
-            let href = "";
-            let target = "";
-
-            while (current !== null && current !== $block) {
-                if (current.nodeType === Node.ELEMENT_NODE) {
-                    const el = current as HTMLElement;
-                    el.classList.forEach((cls) => {
-                        if (classes.includes(cls) === false) {
-                            classes.push(cls);
-                        }
-                    });
-                    if (el.tagName === "A") {
-                        href = el.getAttribute("href") || "";
-                        target = el.getAttribute("target") || "";
-                    }
-                }
-                current = current.parentNode;
-            }
-
-            if (href !== "") {
-                const $a = document.createElement("a");
-                $a.setAttribute("href", href);
-                if (target !== "") {
-                    $a.setAttribute("target", target);
-                }
-                classes.forEach((cls) => $a.classList.add(cls));
-                $a.textContent = node.textContent;
-                newNodes.push($a);
-            } else if (classes.length > 0) {
-                const $span = document.createElement("span");
-                classes.forEach((cls) => $span.classList.add(cls));
-                $span.textContent = node.textContent;
-                newNodes.push($span);
-            } else {
-                newNodes.push(document.createTextNode(node.textContent || ""));
-            }
-        } else {
-            const children = Array.from(node.childNodes);
-            children.forEach((child) => __collectLeafNodes(child));
-        }
-    }
+    await insertBlock(_createImageBlockData(src, caption));
 }
 
 // 블럭 순서 이동
@@ -632,10 +340,12 @@ export async function _moveBlockIndex(duration: "first" | "up" | "down" | "last"
 
             const $block = editorStore.element.body.children[editorStore.selectedBlockIndex] as HTMLElement;
 
-            if ($block !== undefined) {
+            if (_NON_EDITABLE_BLOCK_TYPES.includes(curruntData.type) === true) {
+                _selectNonEditableBlock(editorStore.selectedBlockIndex, curruntData.id);
+            } else if ($block !== undefined) {
                 const $editableElement = _findEditableElement($block, "down");
 
-                if ($editableElement !== null && curruntData.type !== "custom" && curruntData.type !== "divider") {
+                if ($editableElement !== null) {
                     $editableElement.focus();
                     $editableElement.dispatchEvent(new Event("input"));
                 }
@@ -929,77 +639,10 @@ export function _checkDataIsEmpty(data?: DEContentData): boolean {
 
 // 컴포넌트 블럭 추가
 export async function _addComponentBlock(name: string, props: object = {}): Promise<void> {
-    const editorStore = useEditorStore();
-    const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEBlockData[];
-    let targetIndex = editorStore.selectedBlockIndex;
-
-    if (editorStore.fn.updateEditorData !== null && editorStore.element.body !== null) {
-        const newBlock: DEComponentBlock = {
-            id: _generateId(),
-            type: "component",
-            name: name,
-            props: props,
-        };
-
-        if (targetIndex === -1) {
-            newData.push(newBlock);
-            targetIndex = newData.length - 1;
-        } else {
-            newData.splice(editorStore.selectedBlockIndex + 1, 0, newBlock);
-            targetIndex = editorStore.selectedBlockIndex + 1;
-        }
-
-        editorStore.fn.updateEditorData(newData as DEContentData);
-        await nextTick();
-
-        const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
-
-        if ($targetBlock !== undefined) {
-            const $targetNode = _findEditableElement($targetBlock, "down");
-
-            if ($targetNode !== null) {
-                $targetNode.focus();
-                $targetNode.dispatchEvent(new Event("input"));
-            }
-        }
-    }
+    await insertBlock({ id: _generateId(), type: "component", name: name, props: props } as DEComponentBlock);
 }
 
 // 파일 블럭 추가
 export async function _addFileBlock(src: string, name: string, size: number): Promise<void> {
-    const editorStore = useEditorStore();
-    const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEBlockData[];
-    let targetIndex = editorStore.selectedBlockIndex;
-
-    if (editorStore.fn.updateEditorData !== null && editorStore.element.body !== null) {
-        const newBlock: DEFileBlock = {
-            id: _generateId(),
-            type: "file",
-            src: src,
-            name: name,
-            size: size,
-        };
-
-        if (targetIndex === -1) {
-            newData.push(newBlock);
-            targetIndex = newData.length - 1;
-        } else {
-            newData.splice(editorStore.selectedBlockIndex + 1, 0, newBlock);
-            targetIndex = editorStore.selectedBlockIndex + 1;
-        }
-
-        editorStore.fn.updateEditorData(newData as DEContentData);
-        await nextTick();
-
-        const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
-
-        if ($targetBlock !== undefined) {
-            const $targetNode = _findEditableElement($targetBlock, "down");
-
-            if ($targetNode !== null) {
-                $targetNode.focus();
-                $targetNode.dispatchEvent(new Event("input"));
-            }
-        }
-    }
+    await insertBlock({ id: _generateId(), type: "file", src: src, name: name, size: size } as DEFileBlock);
 }
