@@ -210,10 +210,10 @@ export function _getBlockType($block: HTMLElement): DEBlockType {
 }
 
 // 편집 영역이 없는 블럭 타입
-const NON_EDITABLE_BLOCK_TYPES: DEBlockType[] = ["divider", "custom", "file", "component"];
+export const _NON_EDITABLE_BLOCK_TYPES: DEBlockType[] = ["divider", "custom", "file", "component"];
 
 // 편집 불가 블럭은 포커스 없이 직접 선택한다. 남아있는 커서는 해제해야 키 입력이 겹치지 않는다.
-function selectNonEditableBlock(index: number, id: string): void {
+export function _selectNonEditableBlock(index: number, id: string): void {
     const editorStore = useEditorStore();
 
     if (editorStore.element.body?.contains(document.activeElement) === true) {
@@ -239,8 +239,8 @@ async function insertBlock(newBlock: DEBlockData): Promise<void> {
 
         const $targetBlock = editorStore.element.body.children[targetIndex] as HTMLElement;
 
-        if (NON_EDITABLE_BLOCK_TYPES.includes(newBlock.type) === true) {
-            selectNonEditableBlock(targetIndex, newBlock.id);
+        if (_NON_EDITABLE_BLOCK_TYPES.includes(newBlock.type) === true) {
+            _selectNonEditableBlock(targetIndex, newBlock.id);
         } else if ($targetBlock !== undefined) {
             const $targetNode = _findEditableElement($targetBlock, "down");
 
@@ -340,8 +340,8 @@ export async function _moveBlockIndex(duration: "first" | "up" | "down" | "last"
 
             const $block = editorStore.element.body.children[editorStore.selectedBlockIndex] as HTMLElement;
 
-            if (NON_EDITABLE_BLOCK_TYPES.includes(curruntData.type) === true) {
-                selectNonEditableBlock(editorStore.selectedBlockIndex, curruntData.id);
+            if (_NON_EDITABLE_BLOCK_TYPES.includes(curruntData.type) === true) {
+                _selectNonEditableBlock(editorStore.selectedBlockIndex, curruntData.id);
             } else if ($block !== undefined) {
                 const $editableElement = _findEditableElement($block, "down");
 

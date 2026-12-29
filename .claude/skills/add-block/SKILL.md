@@ -24,13 +24,13 @@ description: DragonEditor에 새 블록 타입을 추가하거나 기존 블록 
 
 - `utils/node/element.ts`: `_findFocusableBlock`의 제외 목록, `_findEditableElement`의 case.
 - `utils/event/keyboard.ts`: `_globalKeyEvent`의 Backspace와 Delete **두 곳**.
-- `utils/data/block.ts`: `_moveBlockIndex`의 포커스 제외 조건.
+- `utils/data/block.ts`: `_NON_EDITABLE_BLOCK_TYPES` 목록 (추가·이동·삭제 시 직접 선택).
 
 ## 편집 가능 블록
 
 - `utils/node/element.ts`: `_findEditableElement`.
 - `utils/data/block.ts`: `_checkCanUseIndent`, `_checkCanUseAlign`, `_checkCanUseDecoration`, `_setIndentData`.
-- `utils/event/keyboard.ts`: Enter로 블록을 나누는 `_sliceAndNewTextBlock`(`text`가 아니면 heading으로 처리됨), 이웃 블록과 병합하는 `_defaultBackspaceEvent`(이전 블록이 text/heading/list가 아니면 **그 블록을 통째로 삭제**), `_defaultDeleteEvent`, `_listDeleteEvent`, 이동 함수 `_moveBlockDefaultEvent`.
+- `utils/event/keyboard.ts`: Enter로 블록을 나누는 `_sliceAndNewTextBlock`(`text`가 아니면 heading으로 처리됨), 이웃 블록과 병합하는 `_defaultBackspaceEvent`(현재 블록에 글자가 있고 이전 블록이 text/heading/list가 아니면 **그 블록을 통째로 삭제**), `_defaultDeleteEvent`, `_listDeleteEvent`, 이동 함수 `_moveBlockDefaultEvent`.
 - `utils/node/style.ts`: `_setAlign`의 타입 분기.
 
 ## 외부에서 추가하는 경우

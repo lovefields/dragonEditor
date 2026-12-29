@@ -1,7 +1,7 @@
 import { nextTick } from "#imports";
 import { useEditorStore } from "../../store/editor";
 import { _updateCursorData, _setCursorPosition } from "./index";
-import { _createTextBlockData, _createHeadingBlockData, _getMultilinePosition, _getBlockType, _getBeforeAndAfterHTMLOfCursor, _createListBlockData, _createListBlockChildData, _isCursorAtLineBoundary, _getEditorbleEndPosition, _getEditorbleCursorPosition, _createDividerBlockData, _convertMarkdownToEditor, _splitMarkdownLines, _generateId, _createCodeBlockData } from "../data";
+import { _createTextBlockData, _createHeadingBlockData, _getMultilinePosition, _getBlockType, _getBeforeAndAfterHTMLOfCursor, _createListBlockData, _createListBlockChildData, _isCursorAtLineBoundary, _getEditorbleEndPosition, _getEditorbleCursorPosition, _createDividerBlockData, _convertMarkdownToEditor, _splitMarkdownLines, _generateId, _createCodeBlockData, _NON_EDITABLE_BLOCK_TYPES, _selectNonEditableBlock } from "../data";
 import { _findEditableElement, _findParentBlock, _setDecoration } from "../node";
 import type { DETextBlock, DEHeadingBlock, DEContentData, DEBlockData } from "../../type.d.mts";
 
@@ -21,6 +21,8 @@ export async function _sliceAndNewTextBlock(event: KeyboardEvent, data: DETextBl
             // 커서 앞이 빈 경우
             newData.splice(index, 0, _createTextBlockData());
             editorStore.fn.updateEditorData(newData);
+            // 커서가 있는 블럭이 한 칸 내려간다.
+            editorStore.selectedBlockIndex = index + 1;
         } else if ((beforeHTML !== "" && afterHTML === "") || (beforeHTML === "" && afterHTML === "")) {
             // 커서 뒤가 빈 경우 && 내용이 빈 경우
             data.textContent = beforeHTML;
@@ -52,7 +54,8 @@ export async function _sliceAndNewTextBlock(event: KeyboardEvent, data: DETextBl
                 $block.dispatchEvent(new Event("input"));
             }
 
-            editorStore.selectedBlockIndex += 1;
+            editorStore.selectedBlockIndex = index + 1;
+            editorStore.selectedBlockId = newData[index + 1]!.id;
             _updateCursorData();
         }
     }
@@ -846,7 +849,10 @@ export async function _defaultBackspaceEvent(event: KeyboardEvent): Promise<void
                     const preveiousData = newData[targetIndex - 1] as DEBlockData;
                     const $preveiousBlock = editorStore.element.body.children[targetIndex - 1] as HTMLElement;
 
-                    if (curruntData.type === "heading" && preveiousData.type === "text" && (preveiousData.textContent === "" || preveiousData.textContent === "<br>")) {
+                    if ($target.textContent === "") {
+                        // 내용이 없으면 자신을 삭제하고 위 블럭으로 이동
+                        await removeBlockAndMoveUp(newData, targetIndex);
+                    } else if (curruntData.type === "heading" && preveiousData.type === "text" && (preveiousData.textContent === "" || preveiousData.textContent === "<br>")) {
                         newData.splice(targetIndex - 1, 1);
                         editorStore.selectedBlockIndex = targetIndex - 1;
                         editorStore.selectedBlockId = curruntData.id;
@@ -938,6 +944,39 @@ export async function _defaultBackspaceEvent(event: KeyboardEvent): Promise<void
                 }
             }
         }
+    }
+}
+
+// 현재 블럭을 삭제하고 위 블럭의 끝으로 이동
+async function removeBlockAndMoveUp(newData: DEContentData, targetIndex: number): Promise<void> {
+    const editorStore = useEditorStore();
+    const previousIndex = targetIndex - 1;
+    const previousData = newData[previousIndex] as DEBlockData;
+
+    newData.splice(targetIndex, 1);
+    editorStore.selectedBlockIndex = previousIndex;
+    editorStore.selectedBlockId = previousData.id;
+    editorStore.fn.updateEditorData!(newData);
+    await nextTick();
+
+    if (_NON_EDITABLE_BLOCK_TYPES.includes(previousData.type) === true) {
+        _selectNonEditableBlock(previousIndex, previousData.id);
+        return;
+    }
+
+    const $previousBlock = editorStore.element.body?.children[previousIndex] as HTMLElement | undefined;
+    const $editableTarget = $previousBlock !== undefined ? _findEditableElement($previousBlock, "up") : null;
+
+    if ($editableTarget !== null) {
+        $editableTarget.focus();
+
+        const range = document.createRange();
+
+        range.selectNodeContents($editableTarget);
+        range.collapse(false);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+        _updateCursorData();
     }
 }
 
@@ -1603,7 +1642,8 @@ export function _hotKeyEvent(event: KeyboardEvent): void {
 
 // 글로벌 키 이벤트 (비 에디팅 블럭 삭제 및 컨트롤 용)
 export async function _globalKeyEvent(event: KeyboardEvent): Promise<void> {
-    if (event.isComposing === true || event.key === "Process" || event.key === "Unidentified") {
+    // 블럭에서 이미 처리한 키는 다시 처리하지 않는다. (한 번의 입력으로 두 블럭이 삭제되는 것 방지)
+    if (event.defaultPrevented === true || event.isComposing === true || event.key === "Process" || event.key === "Unidentified") {
         return;
     }
 
