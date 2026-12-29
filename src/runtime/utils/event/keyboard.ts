@@ -1,7 +1,7 @@
 import { nextTick } from "#imports";
 import { useEditorStore } from "../../store/editor";
 import { _updateCursorData, _setCursorPosition } from "./index";
-import { _createTextBlockData, _createHeadingBlockData, _getMultilinePosition, _getBlockType, _getBeforeAndAfterHTMLOfCursor, _createListBlockData, _createListBlockChildData, _isCursorAtLineBoundary, _getEditorbleEndPosition, _getEditorbleCursorPosition, _createDividerBlockData, _convertMarkdownToEditor, _generateId, _createCodeBlockData } from "../data";
+import { _createTextBlockData, _createHeadingBlockData, _getMultilinePosition, _getBlockType, _getBeforeAndAfterHTMLOfCursor, _createListBlockData, _createListBlockChildData, _isCursorAtLineBoundary, _getEditorbleEndPosition, _getEditorbleCursorPosition, _createDividerBlockData, _convertMarkdownToEditor, _splitMarkdownLines, _generateId, _createCodeBlockData } from "../data";
 import { _findEditableElement, _findParentBlock, _setDecoration } from "../node";
 import type { DETextBlock, DEHeadingBlock, DEContentData, DEBlockData } from "../../type.d.mts";
 
@@ -1246,8 +1246,9 @@ export async function _allDataPasteEvent(event: ClipboardEvent, setEvent: Functi
     const editorStore = useEditorStore();
     const newData = JSON.parse(JSON.stringify(editorStore.data)) as DEContentData;
     const curruntData = newData[editorStore.selectedBlockIndex];
+    // event.target은 내부 span일 수 있고, currentTarget은 await 이후 사라지므로 먼저 담아둔다.
+    const $target = event.currentTarget as HTMLElement;
     const textData = await navigator.clipboard.readText();
-    const $target = event.target as HTMLElement;
 
     if (editorStore.fn.updateEditorData !== null && editorStore.cursorSelection !== null) {
         if (textData === "") {
@@ -1266,19 +1267,14 @@ export async function _allDataPasteEvent(event: ClipboardEvent, setEvent: Functi
             }
         } else {
             // 텍스트 데이터
-            const dataLine: string[] = textData.split("\n");
+            const dataLine: string[] = _splitMarkdownLines(textData);
             const blockData = await _convertMarkdownToEditor(dataLine);
             const firstBlockData = blockData[0] as DEBlockData;
 
             if (dataLine.length === 1 && firstBlockData.type === "text") {
                 // 단순 붙여넣기
-                const textNode = document.createTextNode(textData);
                 abortEvent();
-                editorStore.cursorSelection.deleteFromDocument();
-                editorStore.cursorSelection.getRangeAt(0).insertNode(textNode);
-                $target.dispatchEvent(new Event("input"));
-                setEvent();
-                _setCursorPosition(textNode, textNode.length);
+                insertInlineContent($target, firstBlockData.textContent, dataLine[0]!, setEvent);
             } else {
                 // 마크다운 붙여넣기
                 let insertIndex = 0;
@@ -1334,6 +1330,65 @@ export async function _allDataPasteEvent(event: ClipboardEvent, setEvent: Functi
             }
         }
     }
+}
+
+// 커서 위치에 한 줄짜리 변환 결과 삽입
+function insertInlineContent($target: HTMLElement, html: string, rawText: string, setEvent: Function): void {
+    const editorStore = useEditorStore();
+
+    if (editorStore.cursorSelection === null || editorStore.cursorSelection.rangeCount === 0) {
+        setEvent();
+        return;
+    }
+
+    const $content = document.createElement("div");
+
+    $content.innerHTML = html;
+    editorStore.cursorSelection.deleteFromDocument();
+
+    const range = editorStore.cursorSelection.getRangeAt(0);
+
+    if ($content.firstElementChild === null) {
+        // 서식이 없으면 원문 그대로 넣어 커서 위치의 서식을 이어받는다. (경로의 역슬래시 등 보존)
+        const textNode = document.createTextNode(rawText);
+
+        range.insertNode(textNode);
+        $target.dispatchEvent(new Event("input"));
+        setEvent();
+        _setCursorPosition(textNode, textNode.length);
+    } else {
+        // 서식이 있으면 태그가 중첩되지 않도록 커서 앞뒤를 나눠서 다시 조립한다.
+        const { beforeHTML, afterHTML } = _getBeforeAndAfterHTMLOfCursor($target);
+        const $before = document.createElement("div");
+
+        $before.innerHTML = beforeHTML;
+        $target.innerHTML = beforeHTML + html + afterHTML;
+        $target.querySelectorAll("span, a").forEach(($element) => {
+            if ($element.textContent === "") {
+                $element.remove();
+            }
+        });
+        $target.dispatchEvent(new Event("input"));
+        setEvent();
+
+        let offset = ($before.textContent || "").length + ($content.textContent || "").length;
+        const walker = document.createTreeWalker($target, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+
+        while (node !== null) {
+            const length = node.textContent?.length ?? 0;
+
+            if (offset <= length) {
+                _setCursorPosition(node, offset);
+                break;
+            }
+
+            offset -= length;
+            node = walker.nextNode();
+        }
+    }
+
+    _updateCursorData();
 }
 
 // 코드 블럭 붙여넣기 이벤트

@@ -38,4 +38,5 @@ contenteditable 커서가 튀지 않도록, 편집 중인 블록은 memo key가 
 - 이미지 `src`: `_addImageBlock`은 `mediaHostURL`을 붙이고, `_arrangementContentData`가 저장 전에 제거하며, 렌더링 때 다시 붙인다.
 - `_addBlock`에는 `file`, `component` 분기가 없어 텍스트 블록이 생성된다. `_addFileBlock`, `_addComponentBlock`을 사용한다.
 - 붙여넣기는 `navigator.clipboard`를 사용하므로 보안 컨텍스트(https, localhost)가 필요하다.
-- 코드 블록 언어 추가: `utils/plugin/highlight.ts`의 `registerLanguage`(또는 `registerAliases`)와 `store/editor.ts`의 `codeBlockLanguageList`를 함께 수정한다. 마크다운 약칭은 `block.ts`의 `langAliases`.
+- 코드 블록 언어 추가: `utils/plugin/highlight.ts`의 `registerLanguage`(또는 `registerAliases`)와 `store/editor.ts`의 `codeBlockLanguageList`를 함께 수정한다. 마크다운 약칭은 `utils/data/markdown.ts`의 `LANGUAGE_ALIASES`.
+- 마크다운 변환 결과는 `v-html`로 출력된다. 새 구문을 추가할 때 텍스트와 속성값을 이스케이프하고, 태그를 중첩하지 않는 평면 구조를 유지한다.

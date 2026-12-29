@@ -175,3 +175,18 @@ export interface DECursorOffset {
     nodeIndex: number;
     offset: number;
 }
+
+// 마크다운 서식이 동일한 글자 묶음
+export interface DEInlineSegment {
+    text: string;
+    classList: string[];
+    href: string | null;
+}
+
+// 마크다운 링크/이미지 구문
+export interface DELinkSyntax {
+    label: string;
+    url: string;
+    title: string;
+    end: number;
+}
