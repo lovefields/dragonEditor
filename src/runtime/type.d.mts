@@ -42,6 +42,7 @@ export interface DragonEditorStore {
     data: DEContentData;
     selectedBlockId: string;
     selectedBlockIndex: number;
+    tempBlockIndex: number;
     option: DEOption;
     status: {
         isParentOverflowHidden: boolean;

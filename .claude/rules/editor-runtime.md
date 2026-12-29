@@ -20,6 +20,8 @@ contenteditable 커서가 튀지 않도록, 편집 중인 블록은 memo key가 
 - DOM을 다시 읽거나 포커스를 옮기기 전에 `await nextTick()`.
 - 커서/선택 영역을 쓰기 전에 `_updateCursorData()`로 갱신한다.
 
+- 외부 삽입 위치는 `selectedBlockIndex`가 아니라 `tempBlockIndex`를 쓴다. 바깥 클릭으로 초기화되지 않으며, `DragonEditor.vue`의 watch와 `_updateCursorData`가 동기화한다.
+
 ## 키 입력
 
 - `event.isComposing`, `"Process"`, `"Unidentified"` 검사를 유지한다. 한글 IME 조합 중 이벤트가 중복 처리된다.

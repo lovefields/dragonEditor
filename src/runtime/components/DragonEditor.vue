@@ -87,6 +87,17 @@ function uploadFile(files: File[]): void {
     emit("uploadFileEvent", files);
 }
 
+// 선택 위치를 외부 삽입용 index에 동기화 (선택 해제(-1)는 반영하지 않는다)
+watch(
+    () => editorStore.selectedBlockIndex,
+    (index) => {
+        if (index !== -1) {
+            editorStore.tempBlockIndex = index;
+        }
+    },
+    { flush: "sync" }
+);
+
 onClickOutside($editor, () => {
     editorStore.selectedBlockIndex = -1;
     editorStore.selectedBlockId = "";
@@ -126,6 +137,7 @@ onMounted(() => {
     editorStore.data = props.modelValue;
     editorStore.element.body = $body.value;
     editorStore.element.editor = $editor.value;
+    editorStore.tempBlockIndex = -1;
     editorStore.fn.updateEditorData = updateEditorData;
     editorStore.fn.uploadImage = uploadImage;
     editorStore.fn.uploadFile = uploadFile;

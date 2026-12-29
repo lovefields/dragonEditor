@@ -17,7 +17,7 @@ description: DragonEditor에 새 블록 타입을 추가하거나 기존 블록 
    - `_getBlockType` (클래스명으로 판별, 빠지면 `text`로 간주)
    - `_arrangementContentData` (저장 전 정리)
    - `_checkDataIsEmpty`
-   - `_addBlock` 또는 전용 `_add{Name}Block`
+   - `_addBlock` 또는 전용 `_add{Name}Block` (삽입은 `insertBlock` 헬퍼 사용)
 5. `src/runtime/scss/var/_block.scss`: 에디터와 뷰어 스타일.
 
 ## 편집 불가 블록
